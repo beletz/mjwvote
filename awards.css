@@ -110,3 +110,103 @@ textarea.inp{font-size:19px;min-height:90px;resize:vertical;line-height:1.5}
   .names{grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}
   .name{font-size:19px;padding:14px 6px}
 }
+
+/* ==========================================================================
+   🎄 연말 시상식 테마 — 밤하늘 남색 + 금빛 + 크리스마스 빨강·초록
+   (위의 기본 디자인을 덮어씀. 글씨 크기와 대비는 그대로 유지)
+   ========================================================================== */
+:root{
+  --night:#13203F; --night2:#24326B; --gold-1:#F6D27A; --gold-2:#C9962E; --gold-ink:#8A5F10;
+  --xred:#C8343B; --xgreen:#1E7A4F; --cream:#FFFBF2;
+  --bg:#F6F1E6; --line:#E8DFCB; --main:#C8343B; --main-soft:#FFF3E8; --green:#1E7A4F; --gold:#C9962E;
+  --sh:0 1px 2px rgba(19,32,63,.06),0 10px 26px rgba(19,32,63,.08);
+}
+body{
+  background-color:var(--bg);
+  background-image:
+    radial-gradient(circle at 12% 18%, rgba(201,150,46,.10) 0 2px, transparent 3px),
+    radial-gradient(circle at 78% 42%, rgba(200,52,59,.08) 0 2px, transparent 3px),
+    radial-gradient(circle at 40% 80%, rgba(30,122,79,.08) 0 2px, transparent 3px);
+  background-size:140px 140px, 180px 180px, 160px 160px;
+}
+
+/* 상단 바: 밤하늘 + 금빛 글씨 + 전구 줄 */
+.top{background:linear-gradient(90deg,var(--night),var(--night2));border-bottom:none;color:#fff;
+  box-shadow:0 4px 14px rgba(19,32,63,.18)}
+.top .ttl{color:var(--gold-1);letter-spacing:-.01em}
+.top .sub{color:#DCE3F5}
+.top::after{content:'';position:absolute;left:0;right:0;bottom:-10px;height:12px;pointer-events:none;
+  background:
+    radial-gradient(circle,#FF5A5F 0 3.5px,transparent 4.5px) 0 4px/48px 12px repeat-x,
+    radial-gradient(circle,#FFD45C 0 3.5px,transparent 4.5px) 16px 6px/48px 12px repeat-x,
+    radial-gradient(circle,#4CD39A 0 3.5px,transparent 4.5px) 32px 4px/48px 12px repeat-x;
+  animation:twinkle 2.4s ease-in-out infinite alternate}
+.top::before{content:'';position:absolute;left:0;right:0;bottom:-4px;height:2px;background:rgba(19,32,63,.35)}
+@keyframes twinkle{from{opacity:.65}to{opacity:1}}
+
+/* 카드: 따뜻한 크림색, 금빛 테두리 */
+.card{background:var(--cream);border:1px solid var(--line)}
+
+/* 첫 화면·안내 화면의 큰 카드: 밤하늘 시상식 무대 */
+.card.hero{position:relative;overflow:hidden;color:#fff;border:2px solid var(--gold-2);
+  background:
+    radial-gradient(ellipse at 50% -10%, rgba(246,210,122,.35), transparent 60%),
+    radial-gradient(circle at 15% 30%, rgba(255,255,255,.9) 0 1px, transparent 2px),
+    radial-gradient(circle at 82% 22%, rgba(255,255,255,.8) 0 1px, transparent 2px),
+    radial-gradient(circle at 70% 70%, rgba(255,255,255,.7) 0 1px, transparent 2px),
+    radial-gradient(circle at 28% 78%, rgba(255,255,255,.7) 0 1px, transparent 2px),
+    linear-gradient(160deg,var(--night) 0%,var(--night2) 70%,#3A2A6B 100%);
+  box-shadow:0 14px 36px rgba(19,32,63,.28)}
+.card.hero .big{filter:drop-shadow(0 6px 14px rgba(246,210,122,.55));animation:bob 3s ease-in-out infinite}
+.card.hero h1{background:linear-gradient(180deg,#FFF1C2,var(--gold-1) 45%,var(--gold-2));
+  -webkit-background-clip:text;background-clip:text;color:transparent;font-size:34px}
+.card.hero .muted{color:#C9D2EA}
+.card.hero p{color:#EEF1FA}
+.card.hero b{color:var(--gold-1)}
+.card.hero .err{color:#FFB3B6}
+.card.hero .inp{background:#fff;border-color:var(--gold-2);color:var(--ink)}
+.card.hero::after{content:'✦ 2026 AWARDS ✦';display:block;margin-top:18px;font-size:13px;font-weight:800;letter-spacing:.3em;color:var(--gold-1);opacity:.85}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+
+/* 버튼: 리본 빨강, 금빛 테두리 */
+.btn{background:var(--xred);box-shadow:0 4px 0 #962328;border-radius:16px}
+.btn:active{transform:translateY(2px);box-shadow:0 2px 0 #962328}
+.btn.green{background:var(--xgreen);box-shadow:0 4px 0 #135638}
+.btn.red{background:var(--xred)}
+.btn.ghost{background:#fff;color:var(--ink2);border:2px solid var(--line);box-shadow:none}
+.card.hero .btn{background:linear-gradient(180deg,#F6D27A,#C9962E);color:#3B2A05;box-shadow:0 4px 0 #8A5F10}
+.inp:focus{border-color:var(--gold-2);box-shadow:0 0 0 4px rgba(201,150,46,.2)}
+
+/* 이름 버튼: 고르면 영역 색 + 작은 리본 */
+.name{background:#fff;border-color:var(--line)}
+.name.on{box-shadow:0 6px 14px rgba(19,32,63,.18)}
+.name.on::after{content:'🎀';top:-12px;right:-6px;font-size:22px}
+
+/* 약속 체크 */
+.pledge.on{border-color:var(--xgreen);background:#E9F6EF}
+.pledge.on .box{background:var(--xgreen);border-color:var(--xgreen)}
+.rules li::before{background:#FCEFD3;color:var(--gold-ink)}
+
+/* 문항: 진행 막대는 지팡이 사탕 무늬 */
+.progress{background:#EADFC8;height:14px}
+.progress i{background:repeating-linear-gradient(-45deg,var(--sec) 0 10px,rgba(255,255,255,.55) 10px 16px)}
+.secbadge{box-shadow:inset 0 -2px 0 rgba(0,0,0,.15)}
+.qnum{letter-spacing:.02em}
+.note{background:#FFF3D6;border:1px dashed #E8C56B}
+.reason{background:#fff;border:1px solid var(--line);border-left:6px solid var(--sec)}
+
+/* 아래 버튼 줄 */
+.bar{background:rgba(255,251,242,.96);border-top:2px solid var(--gold-1);backdrop-filter:blur(6px)}
+
+/* 눈송이 (awards-deco.js) */
+.snow{position:fixed;inset:0;pointer-events:none;z-index:5;overflow:hidden}
+.snow i{position:absolute;top:-24px;color:#B9C8E6;font-style:normal;text-shadow:0 0 3px rgba(255,255,255,.9);
+  animation:fall linear infinite;opacity:.9}
+@keyframes fall{to{transform:translate(var(--dx,30px),110vh) rotate(360deg)}}
+.confetti{position:fixed;inset:0;pointer-events:none;z-index:200;overflow:hidden}
+.confetti i{position:absolute;top:-16px;width:10px;height:16px;border-radius:2px;animation:drop 2.6s cubic-bezier(.25,.6,.4,1) forwards}
+@keyframes drop{to{transform:translate(var(--dx),105vh) rotate(var(--rot));opacity:.2}}
+@media (prefers-reduced-motion:reduce){
+  .snow,.top::after{animation:none}.snow{display:none}
+  .card.hero .big{animation:none}
+}

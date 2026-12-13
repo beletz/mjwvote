@@ -26,6 +26,7 @@
 <script src="firebase-config.js"></script>
 <script src="awards-data.js"></script>
 <script src="awards-store.js"></script>
+<script src="awards-deco.js"></script>
 <script>
 (function () {
   'use strict';
@@ -43,7 +44,7 @@
   function secOf(q) { return A.sections.find(function (s) { return s.id === q.sec; }); }
   function maxOf(q) { return q.max === undefined ? 3 : q.max; }
   function toast(msg) { var t = document.getElementById('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(function () { t.style.display = 'none'; }, 1800); }
-  function setSec(color) { document.documentElement.style.setProperty('--sec', color || '#2F6BFF'); }
+  function setSec(color) { document.documentElement.style.setProperty('--sec', color || '#C8343B'); }
   function draftKey() { return 'awards_draft_' + st.code + '_' + st.me; }
   function saveDraft() { try { localStorage.setItem(draftKey(), JSON.stringify({ step: st.step, answers: st.answers, pledges: st.pledges })); } catch (e) {} }
   function showBar(on) { bar.classList.toggle('hidden', !on); }
@@ -128,7 +129,7 @@
     var ans = st.answers[q.id] || (st.answers[q.id] = { picks: [], reasons: {} });
     setSec(sec.color); top();
     var firstOfSec = qi === 0 || A.questions[qi - 1].sec !== q.sec;
-    var html = '<div class="progress"><i style="width:' + Math.round(qi / N * 100) + '%"></i></div>' +
+    var html = '<div class="progress"><i style="width:' + Math.round((qi + 1) / (N + 1) * 100) + '%"></i></div>' +
       '<div class="ptext"><span>' + (qi + 1) + ' / ' + N + ' 문항</span><span>' + esc(st.me) + '</span></div>';
     if (firstOfSec) html += '<div class="card" style="border-top:6px solid ' + sec.color + '"><span class="secbadge">' + sec.icon + ' ' + esc(sec.name) + '</span><p>' + esc(sec.desc) + '</p></div>';
     html += '<div class="card"><span class="secbadge">' + sec.icon + ' ' + esc(sec.name) + '</span>' +
@@ -230,7 +231,8 @@
   function viewDone() {
     showBar(false); setSec(); top();
     app.innerHTML = '<div class="card hero"><div class="big">🎉</div><h1>투표 완료!</h1>' +
-      '<p>소중한 한 표 고마워요, ' + esc(st.me) + '!</p><p class="muted">시상식에서 결과를 함께 확인해요. 🏆</p></div>';
+      '<p>소중한 한 표 고마워요, <b>' + esc(st.me) + '</b>!</p><p class="muted">연말 시상식에서 결과를 함께 확인해요. 🏆</p><p style="font-size:34px;margin-top:14px">🎄 ⛄ 🎁</p></div>';
+    if (window.AwardsDeco) AwardsDeco.confetti(120);
   }
 
   // ---------------- 화면 전환 ----------------
