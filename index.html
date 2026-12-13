@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>🏆 우리 반 어워즈 투표</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/innks/NanumSquareRound@master/nanumsquareround.min.css">
+<link rel="stylesheet" href="awards.css">
+</head>
+<body>
+<header class="top">
+  <span class="logo">🏆</span><span class="ttl">우리 반 어워즈</span><span class="sub" id="top-class"></span>
+</header>
+
+<main class="wrap" id="app"></main>
+
+<nav class="bar hidden" id="bar"><div class="in">
+  <button class="btn ghost" id="btn-prev">◀ 이전</button>
+  <button class="btn" id="btn-next">다음 ▶</button>
+</div></nav>
+<div class="toast" id="toast"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="awards-data.js"></script>
+<script src="awards-store.js"></script>
+<script>
+(function () {
+  'use strict';
+  var A = window.AWARDS, S = window.AwardsStore;
+  var app = document.getElementById('app'), bar = document.getElementById('bar');
+  var btnPrev = document.getElementById('btn-prev'), btnNext = document.getElementById('btn-next');
+  var params = new URLSearchParams(location.search);
+
+  var st = { code: '', config: null, me: '', pledges: [], step: 0, answers: {} };
+  // step: 0 = 안내·약속, 1..N = 문항, N+1 = 마지막 확인
+  var N = A.questions.length;
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function cls(t) { return String(t).replace(/\{반\}/g, esc(st.config ? st.config.className : '우리 반')); }
+  function secOf(q) { return A.sections.find(function (s) { return s.id === q.sec; }); }
+  function maxOf(q) { return q.max === undefined ? 3 : q.max; }
+  function toast(msg) { var t = document.getElementById('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(function () { t.style.display = 'none'; }, 1800); }
+  function setSec(color) { document.documentElement.style.setProperty('--sec', color || '#2F6BFF'); }
+  function draftKey() { return 'awards_draft_' + st.code + '_' + st.me; }
+  function saveDraft() { try { localStorage.setItem(draftKey(), JSON.stringify({ step: st.step, answers: st.answers, pledges: st.pledges })); } catch (e) {} }
+  function showBar(on) { bar.classList.toggle('hidden', !on); }
+  function top() { window.scrollTo(0, 0); }
+
+  // ---------------- 1. 투표 코드 ----------------
+  function viewCode(msg) {
+    showBar(false); setSec();
+    app.innerHTML =
+      '<div class="card hero"><div class="big">🏆</div><h1>우리 반 어워즈</h1>' +
+      '<p class="muted">선생님이 알려 준 <b>투표 코드</b>를 입력하세요.</p>' +
+      '<input class="inp code" id="code" maxlength="10" autocomplete="off" placeholder="예: AB12" value="' + esc(params.get('c') || '') + '">' +
+      '<div class="err" id="err">' + esc(msg || '') + '</div>' +
+      '<button class="btn wide" id="go">입장하기 ▶</button></div>' +
+      '<p class="credit">' + esc(A.credit) + (S.mode === 'local' ? ' · 연습 모드(이 기기에만 저장)' : '') +
+      '<br><a href="teacher.html' + (S.mode === 'local' ? '?local=1' : '') + '" style="color:inherit">선생님 화면 ›</a></p>';
+    var inp = document.getElementById('code');
+    document.getElementById('go').onclick = enter;
+    inp.onkeydown = function (e) { if (e.key === 'Enter') enter(); };
+    async function enter() {
+      var code = inp.value.trim().toUpperCase(), err = document.getElementById('err');
+      if (!code) { err.textContent = '코드를 입력하세요.'; return; }
+      err.textContent = '확인하고 있어요…';
+      try {
+        var c = await S.getConfig(code);
+        if (!c) { err.textContent = '그런 코드는 없어요. 다시 확인해 주세요.'; return; }
+        if (c.open === false) { err.textContent = '지금은 투표가 닫혀 있어요. 선생님께 여쭤보세요.'; return; }
+        st.code = code; st.config = c;
+        document.getElementById('top-class').textContent = c.className;
+        viewWho();
+      } catch (e) { err.textContent = '연결에 실패했어요. 인터넷을 확인하고 다시 눌러 주세요.'; console.error(e); }
+    }
+    if (params.get('c') && !msg) enter();
+  }
+
+  // ---------------- 2. 나는 누구? ----------------
+  function viewWho() {
+    showBar(false); setSec(); top();
+    app.innerHTML =
+      '<div class="card"><h2>🙋 내 이름을 눌러 주세요</h2>' +
+      '<p class="muted small">내 이름은 나에게 투표하지 않도록 빼 두는 데에만 써요. 누가 누구를 골랐는지는 선생님도 볼 수 없어요.</p>' +
+      '<div class="names" id="names">' + st.config.roster.map(function (n, i) {
+        return '<button class="name" data-n="' + esc(n) + '"><span class="no">' + (i + 1) + '번</span>' + esc(n) + '</button>';
+      }).join('') + '</div><div class="err" id="err"></div></div>';
+    app.querySelectorAll('.name').forEach(function (b) {
+      b.onclick = async function () {
+        var name = b.getAttribute('data-n'), err = document.getElementById('err');
+        if (!confirm('"' + name + '" 맞나요?')) return;
+        err.textContent = '확인하고 있어요…';
+        try {
+          if (await S.hasVoted(st.code, name)) { err.textContent = name + ' 학생은 이미 투표를 냈어요. 내 이름이 아니라면 선생님께 말씀드리세요.'; return; }
+        } catch (e) { err.textContent = '연결에 실패했어요. 다시 눌러 주세요.'; return; }
+        st.me = name;
+        try {
+          var d = JSON.parse(localStorage.getItem(draftKey()) || 'null');
+          if (d) { st.answers = d.answers || {}; st.pledges = d.pledges || []; st.step = d.step || 0; toast('쓰던 내용을 불러왔어요 ✍️'); }
+        } catch (e) {}
+        render();
+      };
+    });
+  }
+
+  // ---------------- 3. 안내·약속 ----------------
+  function viewIntro() {
+    setSec(); top();
+    var html = '<div class="card hero"><div class="big">🏆</div><h1>2026 ' + esc(st.config.className) + ' 어워즈</h1>' +
+      A.intro.map(function (p) { return '<p>' + cls(esc(p)) + '</p>'; }).join('') + '</div>';
+    A.pledges.forEach(function (p, i) {
+      html += '<div class="card"><h2>' + p.title + '</h2>' +
+        (p.useRules ? '<ol class="rules">' + A.rules.map(function (r) { return '<li>' + r + '</li>'; }).join('') + '</ol>' : '<p>' + cls(p.body) + '</p>') +
+        '<div class="pledge' + (st.pledges[i] ? ' on' : '') + '" data-i="' + i + '"><span class="box">✔</span>확인했어요.</div></div>';
+    });
+    app.innerHTML = html;
+    app.querySelectorAll('.pledge').forEach(function (el) {
+      el.onclick = function () { var i = +el.dataset.i; st.pledges[i] = !st.pledges[i]; el.classList.toggle('on', st.pledges[i]); updateBar(); saveDraft(); };
+    });
+  }
+
+  // ---------------- 4. 문항 ----------------
+  function viewQuestion(qi) {
+    var q = A.questions[qi], sec = secOf(q), max = maxOf(q);
+    var ans = st.answers[q.id] || (st.answers[q.id] = { picks: [], reasons: {} });
+    setSec(sec.color); top();
+    var firstOfSec = qi === 0 || A.questions[qi - 1].sec !== q.sec;
+    var html = '<div class="progress"><i style="width:' + Math.round(qi / N * 100) + '%"></i></div>' +
+      '<div class="ptext"><span>' + (qi + 1) + ' / ' + N + ' 문항</span><span>' + esc(st.me) + '</span></div>';
+    if (firstOfSec) html += '<div class="card" style="border-top:6px solid ' + sec.color + '"><span class="secbadge">' + sec.icon + ' ' + esc(sec.name) + '</span><p>' + esc(sec.desc) + '</p></div>';
+    html += '<div class="card"><span class="secbadge">' + sec.icon + ' ' + esc(sec.name) + '</span>' +
+      '<div class="qemoji">' + q.emoji + '</div><div class="qnum">' + (qi + 1) + '번 문항</div>' +
+      '<div class="qtext">' + esc(q.text) + '</div>' +
+      (q.note ? '<div class="note">💡 ' + esc(q.note) + '</div>' : '') +
+      '<div class="counter" id="counter"></div>' +
+      '<div class="names" id="names">' + st.config.roster.map(function (n, i) {
+        var me = n === st.me && !q.self;
+        return '<button class="name' + (me ? ' me' : '') + (ans.picks.indexOf(n) >= 0 ? ' on' : '') + '" data-n="' + esc(n) + '"' + (me ? ' title="나에게는 투표할 수 없어요"' : '') + '><span class="no">' + (i + 1) + '번' + (me ? ' (나)' : '') + '</span>' + esc(n) + '</button>';
+      }).join('') + '</div>' +
+      '<div id="reasons"></div>' +
+      '<p class="muted small">떠오르는 친구가 없으면 아무도 고르지 않고 [다음]을 눌러도 돼요.</p></div>';
+    app.innerHTML = html;
+
+    function paint() {
+      var full = max && ans.picks.length >= max;
+      document.getElementById('counter').textContent = max
+        ? '👉 최대 ' + max + '명까지 고를 수 있어요 (' + ans.picks.length + '/' + max + ')'
+        : '👉 인원 제한 없이 골라도 돼요 (' + ans.picks.length + '명 고름)';
+      app.querySelectorAll('#names .name').forEach(function (b) {
+        var on = ans.picks.indexOf(b.dataset.n) >= 0;
+        b.classList.toggle('on', on); b.classList.toggle('full', !!full);
+      });
+      var box = document.getElementById('reasons');
+      // 이미 쓴 글은 지우지 않도록, 바뀐 칸만 다시 그림
+      var keep = {};
+      box.querySelectorAll('textarea').forEach(function (t) { keep[t.dataset.n] = t; });
+      box.innerHTML = '';
+      ans.picks.forEach(function (n) {
+        var d = document.createElement('div'); d.className = 'reason';
+        var lab = q.letter ? '💌 ' + n + '에게 전하고 싶은 말' : '💬 ' + n + '을(를) 고른 이유';
+        d.innerHTML = '<label>' + esc(lab) + '</label>';
+        var t = keep[n] || document.createElement('textarea');
+        t.className = 'inp'; t.dataset.n = n; t.rows = q.letter ? 4 : 2;
+        t.placeholder = q.letter ? '고마웠던 점, 하고 싶은 말을 자유롭게 써 주세요.' : '친구의 평소 모습이나 기억에 남는 일을 써 주세요.';
+        t.value = ans.reasons[n] || '';
+        t.oninput = function () { ans.reasons[n] = t.value; saveDraft(); };
+        d.appendChild(t); box.appendChild(d);
+      });
+    }
+    app.querySelectorAll('#names .name').forEach(function (b) {
+      b.onclick = function () {
+        if (b.classList.contains('me')) { toast('나에게는 투표할 수 없어요 🙅'); return; }
+        var n = b.dataset.n, i = ans.picks.indexOf(n);
+        if (i >= 0) { ans.picks.splice(i, 1); }
+        else {
+          if (max && ans.picks.length >= max) { toast('최대 ' + max + '명까지만 고를 수 있어요!'); return; }
+          ans.picks.push(n);
+        }
+        paint(); saveDraft();
+      };
+    });
+    paint();
+  }
+
+  // ---------------- 5. 마지막 확인 ----------------
+  function viewReview() {
+    setSec(); top();
+    var html = '<div class="progress"><i style="width:100%"></i></div>' +
+      '<div class="card"><h2>📝 마지막으로 확인해요</h2><p class="muted small">고치고 싶은 문항을 누르면 그 문항으로 돌아가요.</p>';
+    A.questions.forEach(function (q, i) {
+      var a = st.answers[q.id], picks = a ? a.picks : [];
+      html += '<div class="sumrow" data-i="' + i + '"><span class="e">' + q.emoji + '</span><span class="t">' + (i + 1) + '. ' + esc(q.text) + '<br>' +
+        (picks.length ? '<span class="p">' + picks.map(esc).join(', ') + '</span>' : '<span class="p none">건너뜀</span>') + '</span></div>';
+    });
+    html += '</div><div class="err" id="err"></div>';
+    app.innerHTML = html;
+    app.querySelectorAll('.sumrow').forEach(function (r) { r.onclick = function () { st.step = +r.dataset.i + 1; render(); }; });
+  }
+
+  async function submit() {
+    var err = document.getElementById('err');
+    var picked = A.questions.filter(function (q) { return st.answers[q.id] && st.answers[q.id].picks.length; }).length;
+    if (!picked) { err.textContent = '한 문항도 고르지 않았어요. 적어도 한 문항은 골라 주세요.'; return; }
+    if (!confirm('투표를 낼까요? 내고 나면 고칠 수 없어요.')) return;
+    btnNext.disabled = true; btnNext.textContent = '보내는 중…';
+    // 고른 친구의 이유만 남기고 정리
+    var clean = {};
+    A.questions.forEach(function (q) {
+      var a = st.answers[q.id]; if (!a || !a.picks.length) return;
+      var r = {}; a.picks.forEach(function (n) { if (a.reasons[n] && a.reasons[n].trim()) r[n] = a.reasons[n].trim(); });
+      clean[q.id] = { picks: a.picks.slice(), reasons: r };
+    });
+    try {
+      var c = await S.getConfig(st.code);
+      if (c && c.open === false) { err.textContent = '투표가 이미 닫혔어요. 선생님께 말씀드리세요.'; btnNext.disabled = false; btnNext.textContent = '🏆 투표 내기'; return; }
+      var ok = await S.submit(st.code, st.me, clean);
+      if (!ok) { err.textContent = '이미 투표를 낸 이름이에요. 선생님께 말씀드리세요.'; btnNext.disabled = false; btnNext.textContent = '🏆 투표 내기'; return; }
+      try { localStorage.removeItem(draftKey()); } catch (e) {}
+      viewDone();
+    } catch (e) {
+      console.error(e);
+      err.textContent = '보내지 못했어요. 인터넷을 확인하고 다시 눌러 주세요. (쓴 내용은 그대로 남아 있어요)';
+      btnNext.disabled = false; btnNext.textContent = '🏆 투표 내기';
+    }
+  }
+
+  function viewDone() {
+    showBar(false); setSec(); top();
+    app.innerHTML = '<div class="card hero"><div class="big">🎉</div><h1>투표 완료!</h1>' +
+      '<p>소중한 한 표 고마워요, ' + esc(st.me) + '!</p><p class="muted">시상식에서 결과를 함께 확인해요. 🏆</p></div>';
+  }
+
+  // ---------------- 화면 전환 ----------------
+  function updateBar() {
+    btnNext.disabled = false;
+    btnPrev.style.visibility = st.step === 0 ? 'hidden' : 'visible';
+    if (st.step === 0) {
+      var all = A.pledges.every(function (_, i) { return st.pledges[i]; });
+      btnNext.disabled = !all; btnNext.textContent = all ? '투표 시작하기 ▶' : '위의 [확인했어요]를 모두 눌러 주세요';
+    } else if (st.step <= N) {
+      btnNext.textContent = st.step === N ? '마지막 확인 ▶' : '다음 ▶';
+    } else {
+      btnNext.className = 'btn green'; btnNext.textContent = '🏆 투표 내기'; return;
+    }
+    btnNext.className = 'btn';
+  }
+  function render() {
+    showBar(true);
+    if (st.step === 0) viewIntro();
+    else if (st.step <= N) viewQuestion(st.step - 1);
+    else viewReview();
+    updateBar(); saveDraft();
+  }
+  btnPrev.onclick = function () { if (st.step > 0) { st.step--; render(); } };
+  btnNext.onclick = function () { if (st.step > N) { submit(); return; } st.step++; render(); };
+
+  viewCode();
+})();
+</script>
+</body>
+</html>

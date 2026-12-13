@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>🏆 우리 반 어워즈 — 선생님</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/innks/NanumSquareRound@master/nanumsquareround.min.css">
+<link rel="stylesheet" href="awards.css">
+<style>
+  body{font-size:17px}
+  .wrap{max-width:1040px;padding-bottom:60px}
+  .tabs{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
+  .tab{border:2px solid var(--line);background:#fff;border-radius:99px;padding:10px 18px;font-weight:800;cursor:pointer}
+  .tab.on{background:var(--ink);border-color:var(--ink);color:#fff}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .linkbox{flex:1;min-width:240px;font-size:16px;padding:12px 14px;border:2px dashed var(--line);border-radius:12px;background:#FAFAF8;word-break:break-all}
+  .stat{font-size:40px;font-weight:800;color:var(--main);line-height:1}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .chip{padding:8px 12px;border-radius:12px;font-weight:800;background:#F1EFE9;color:var(--gray);display:inline-flex;gap:6px;align-items:center}
+  .chip.done{background:#E8F7F0;color:#0C7A50}
+  .chip button{border:none;background:none;cursor:pointer;color:var(--gray);font-size:13px;text-decoration:underline;padding:0}
+  .qcard h3{margin:0 0 4px;font-size:20px}
+  .qmeta{color:var(--gray);font-size:14px;font-weight:700;margin-bottom:10px}
+  .rk{display:grid;grid-template-columns:44px 110px 1fr 56px;gap:10px;align-items:center;padding:6px 0;cursor:pointer}
+  .rk .medal{font-size:24px;text-align:center}
+  .rk .nm{font-weight:800}
+  .rk .track{height:18px;background:#F1EFE9;border-radius:99px;overflow:hidden}
+  .rk .track i{display:block;height:100%;background:#C9C4B8;border-radius:99px}
+  .rk.top .track i{background:var(--gold)}
+  .rk .cnt{font-weight:800;text-align:right}
+  .why{margin:2px 0 10px 54px;padding:10px 14px;background:#FAFAF8;border-radius:12px;font-size:15px}
+  .why div{padding:4px 0;border-bottom:1px dashed var(--line)}
+  .why div:last-child{border:none}
+  .resp{border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:10px 0;font-size:15px}
+  .resp .h{display:flex;justify-content:space-between;align-items:center;font-weight:800;margin-bottom:6px}
+  .resp .l{padding:3px 0}
+  table.awd{width:100%;border-collapse:collapse;font-size:16px}
+  table.awd td,table.awd th{border-bottom:1px solid var(--line);padding:10px 8px;text-align:left;vertical-align:top}
+  table.awd th{background:#FAFAF8}
+  /* 발표 화면 */
+  #show{position:fixed;inset:0;background:#1C1F26;color:#fff;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:safe center;padding:40px 40px 24px;text-align:center;overflow:auto}
+  #show .sq{font-size:clamp(24px,4vw,46px);font-weight:800;max-width:1100px;line-height:1.3}
+  #show .se{font-size:clamp(60px,9vw,120px)}
+  #show .podium{display:flex;gap:28px;margin-top:40px;flex-wrap:wrap;justify-content:center}
+  #show .pd{background:#2A2F3A;border-radius:24px;padding:24px 34px;min-width:200px}
+  #show .pd .m{font-size:56px}
+  #show .pd .n{font-size:clamp(26px,3.4vw,44px);font-weight:800}
+  #show .pd .c{color:#FFD45C;font-weight:800;font-size:22px}
+  #show .nav{display:flex;gap:12px;margin-top:36px}
+  #show .cls{position:absolute;top:18px;right:22px}
+  #show .reveal{margin-top:40px}
+</style>
+</head>
+<body>
+<header class="top"><span class="logo">🏆</span><span class="ttl">우리 반 어워즈 · 선생님</span><span class="sub" id="top-class"></span></header>
+<main class="wrap" id="app"></main>
+<div class="toast" id="toast"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="awards-data.js"></script>
+<script src="awards-store.js"></script>
+<script>
+(function () {
+  'use strict';
+  var A = window.AWARDS, S = window.AwardsStore, app = document.getElementById('app');
+  var SESSION = 'awards_teacher_session';
+  var st = { code: '', data: null, tab: 'result', open: {} };
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function toast(m) { var t = document.getElementById('toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(function () { t.style.display = 'none'; }, 2000); }
+  function studentLink(code) {
+    var u = new URL('index.html', location.href); u.search = '?c=' + code + (S.mode === 'local' ? '&local=1' : ''); return u.href;
+  }
+  function makeCode() { var s = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', o = ''; for (var i = 0; i < 5; i++) o += s[Math.floor(Math.random() * s.length)]; return o; }
+  function parseRoster(text) {
+    return text.split(/\r?\n|,/).map(function (l) { return l.replace(/^\s*\d+\s*(번|\.|\))?\s*/, '').trim(); }).filter(Boolean);
+  }
+
+  // ---------------- 로그인 / 새로 만들기 ----------------
+  function viewLogin(msg) {
+    var saved = sessionStorage.getItem(SESSION);
+    app.innerHTML =
+      '<div class="card"><h2>🔑 내 투표 열기</h2>' +
+      '<label class="field"><span>투표 코드</span><input class="inp code" id="l-code" value="' + esc(saved || '') + '"></label>' +
+      '<label class="field"><span>선생님 비밀번호</span><input class="inp" type="password" id="l-pw"></label>' +
+      '<div class="err" id="l-err">' + esc(msg || '') + '</div><button class="btn wide" id="l-go">결과 보기</button></div>' +
+      '<div class="card"><h2>✨ 새 투표 만들기</h2><p class="muted small">반 이름과 학생 명단을 넣으면 학생용 투표 주소가 만들어져요. 문항 20개는 구글 설문과 같아요.</p>' +
+      '<label class="field"><span>반 이름</span><input class="inp" id="n-class" placeholder="예: 2학년 4반"></label>' +
+      '<label class="field"><span>학생 명단 <span class="muted small">(번호 순서대로 한 줄에 한 명. 엑셀에서 이름 칸을 복사해 붙여 넣어도 돼요)</span></span>' +
+      '<textarea class="inp" id="n-roster" rows="8" placeholder="김민준&#10;이서연&#10;박도윤"></textarea></label>' +
+      '<label class="field"><span>투표 코드 <span class="muted small">(학생들이 입력할 코드)</span></span><input class="inp code" id="n-code" value="' + makeCode() + '"></label>' +
+      '<label class="field"><span>선생님 비밀번호 <span class="muted small">(결과를 볼 때 써요. 4자 이상)</span></span><input class="inp" type="password" id="n-pw"></label>' +
+      '<label class="field"><span>비밀번호 한 번 더</span><input class="inp" type="password" id="n-pw2"></label>' +
+      '<div class="err" id="n-err"></div><button class="btn wide green" id="n-go">투표 만들기</button></div>' +
+      '<p class="credit">' + esc(A.credit) + (S.mode === 'local' ? ' · 연습 모드(이 기기에만 저장)' : '') + '</p>';
+
+    document.getElementById('l-go').onclick = async function () {
+      var code = document.getElementById('l-code').value.trim().toUpperCase(), pw = document.getElementById('l-pw').value, err = document.getElementById('l-err');
+      err.textContent = '확인하고 있어요…';
+      try { await S.checkPassword(code, pw); sessionStorage.setItem(SESSION, code); st.code = code; await refresh(); }
+      catch (e) { err.textContent = e.message || '연결에 실패했어요.'; }
+    };
+    document.getElementById('l-pw').onkeydown = function (e) { if (e.key === 'Enter') document.getElementById('l-go').click(); };
+
+    document.getElementById('n-go').onclick = async function () {
+      var err = document.getElementById('n-err');
+      var cls = document.getElementById('n-class').value.trim();
+      var roster = parseRoster(document.getElementById('n-roster').value);
+      var code = document.getElementById('n-code').value.trim().toUpperCase();
+      var pw = document.getElementById('n-pw').value, pw2 = document.getElementById('n-pw2').value;
+      if (!cls) return (err.textContent = '반 이름을 넣어 주세요.');
+      if (roster.length < 2) return (err.textContent = '학생 명단을 두 명 이상 넣어 주세요.');
+      var dup = roster.filter(function (n, i) { return roster.indexOf(n) !== i; });
+      if (dup.length) return (err.textContent = '같은 이름이 있어요: ' + dup.join(', ') + ' — "김민준A", "김민준B"처럼 구분해 주세요.');
+      if (!/^[A-Z0-9]{3,10}$/.test(code)) return (err.textContent = '투표 코드는 영어·숫자 3~10자로 정해 주세요.');
+      if (pw.length < 4) return (err.textContent = '비밀번호는 4자 이상으로 정해 주세요.');
+      if (pw !== pw2) return (err.textContent = '비밀번호 두 개가 서로 달라요.');
+      err.textContent = '만드는 중…';
+      try {
+        await S.createVote(code, { className: cls, roster: roster }, pw);
+        sessionStorage.setItem(SESSION, code); st.code = code; st.tab = 'share'; await refresh();
+        toast('투표를 만들었어요! 학생들에게 주소를 알려 주세요.');
+      } catch (e) { err.textContent = e.message || '만들지 못했어요.'; }
+    };
+  }
+
+  // ---------------- 집계 ----------------
+  function tally(q) {
+    var count = {}, reasons = {};
+    st.data.config.roster.forEach(function (n) { count[n] = 0; reasons[n] = []; });
+    st.data.responses.forEach(function (r) {
+      var a = r.answers && r.answers[q.id]; if (!a) return;
+      a.picks.forEach(function (n) {
+        if (!(n in count)) { count[n] = 0; reasons[n] = []; }
+        count[n]++; if (a.reasons && a.reasons[n]) reasons[n].push(a.reasons[n]);
+      });
+    });
+    var list = Object.keys(count).filter(function (n) { return count[n] > 0; }).map(function (n) { return { name: n, n: count[n], why: reasons[n] }; });
+    list.sort(function (a, b) { return b.n - a.n; });
+    // 공동 순위 (1, 1, 3 …) — 3등 안이면 수상
+    list.forEach(function (it, i) { it.rank = i > 0 && it.n === list[i - 1].n ? list[i - 1].rank : i + 1; });
+    return list;
+  }
+  function medal(rank) { return rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : ''; }
+
+  // ---------------- 대시보드 ----------------
+  async function refresh() {
+    try { st.data = await S.loadAll(st.code); }
+    catch (e) { toast('불러오지 못했어요. 다시 시도해 주세요.'); console.error(e); return; }
+    if (!st.data.config) { sessionStorage.removeItem(SESSION); return viewLogin('투표를 찾지 못했어요.'); }
+    document.getElementById('top-class').textContent = st.data.config.className + ' · ' + st.code;
+    viewDash();
+  }
+
+  function viewDash() {
+    var c = st.data.config, total = c.roster.length, done = st.data.voted.length;
+    var tabs = [['share', '📣 주소·참여 현황'], ['result', '📊 문항별 결과'], ['award', '🏅 학생별 수상'], ['resp', '📝 응답 하나씩 보기'], ['set', '⚙️ 설정']];
+    var html =
+      '<div class="card"><div class="row" style="justify-content:space-between">' +
+      '<div><div class="muted small" style="font-weight:800">참여</div><div class="stat">' + done + ' / ' + total + '명</div>' +
+      '<div class="muted small">응답 ' + st.data.responses.length + '개 · 투표 ' + (c.open === false ? '<b style="color:var(--red)">닫힘</b>' : '<b style="color:var(--green)">열림</b>') + '</div></div>' +
+      '<div class="row"><button class="btn sm ghost" id="b-ref">🔄 새로고침</button>' +
+      '<button class="btn sm ' + (c.open === false ? 'green' : 'red') + '" id="b-open">' + (c.open === false ? '투표 다시 열기' : '투표 마감하기') + '</button>' +
+      '<button class="btn sm" id="b-show">🎬 발표 화면</button>' +
+      '<button class="btn sm ghost" id="b-out">나가기</button></div></div></div>' +
+      '<div class="tabs">' + tabs.map(function (t) { return '<button class="tab' + (st.tab === t[0] ? ' on' : '') + '" data-t="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' +
+      '<div id="tabbody"></div>';
+    app.innerHTML = html;
+    app.querySelectorAll('.tab').forEach(function (b) { b.onclick = function () { st.tab = b.dataset.t; viewDash(); }; });
+    document.getElementById('b-ref').onclick = function () { refresh().then(function () { toast('새로 불러왔어요'); }); };
+    document.getElementById('b-open').onclick = async function () {
+      var next = c.open === false;
+      if (!next && !confirm('투표를 마감할까요? 마감하면 학생들이 더 이상 낼 수 없어요.')) return;
+      await S.saveConfig(st.code, { open: next }); await refresh(); toast(next ? '투표를 다시 열었어요' : '투표를 마감했어요');
+    };
+    document.getElementById('b-show').onclick = function () { showMode(0); };
+    document.getElementById('b-out').onclick = function () { sessionStorage.removeItem(SESSION); st.code = ''; document.getElementById('top-class').textContent = ''; viewLogin(); };
+    ({ share: tabShare, result: tabResult, award: tabAward, resp: tabResp, set: tabSet })[st.tab]();
+  }
+
+  function tabShare() {
+    var c = st.data.config, link = studentLink(st.code), body = document.getElementById('tabbody');
+    body.innerHTML =
+      '<div class="card"><h2>📣 학생들에게 알려 줄 주소</h2>' +
+      '<div class="row"><div class="linkbox" id="lk">' + esc(link) + '</div><button class="btn sm" id="cp">주소 복사</button></div>' +
+      '<p class="muted small">이 주소로 들어오면 코드가 자동으로 들어가요. 학생이 직접 입력할 때는 코드 <b>' + esc(st.code) + '</b>를 알려 주세요.</p></div>' +
+      '<div class="card"><h2>🙋 누가 냈나요?</h2><p class="muted small">이름만 보여요. 누가 누구를 골랐는지는 알 수 없어요(익명). 다른 친구 이름으로 잘못 낸 경우에만 [냈음 표시 지우기]를 눌러 진짜 주인이 다시 낼 수 있게 해 주세요.</p>' +
+      '<div class="chips">' + c.roster.map(function (n, i) {
+        var d = st.data.voted.indexOf(n) >= 0;
+        return '<span class="chip' + (d ? ' done' : '') + '">' + (d ? '✅' : '⬜') + ' ' + (i + 1) + '. ' + esc(n) + (d ? ' <button data-n="' + esc(n) + '">냈음 표시 지우기</button>' : '') + '</span>';
+      }).join('') + '</div></div>';
+    document.getElementById('cp').onclick = function () { navigator.clipboard.writeText(link).then(function () { toast('주소를 복사했어요'); }); };
+    body.querySelectorAll('.chip button').forEach(function (b) {
+      b.onclick = async function () {
+        if (!confirm(b.dataset.n + ' 학생의 "냈음" 표시를 지울까요?\n이미 들어온 응답은 그대로 남아요(다른 학생이 잘못 낸 표).')) return;
+        await S.allowRevote(st.code, b.dataset.n); await refresh();
+      };
+    });
+  }
+
+  function tabResult() {
+    var body = document.getElementById('tabbody');
+    var html = '<div class="row" style="margin-bottom:6px"><button class="btn sm" id="csv1">⬇️ 결과 엑셀(CSV) 받기</button><button class="btn sm ghost" id="csv2">⬇️ 모든 이유 엑셀(CSV) 받기</button></div>' +
+      '<p class="muted small">이름을 누르면 친구들이 쓴 이유가 보여요. 🥇🥈🥉는 공개할 1~3등(같은 표 수는 함께 수상)이에요.</p>';
+    A.questions.forEach(function (q, qi) {
+      var list = tally(q), top = list.length ? list[0].n : 1;
+      html += '<div class="card qcard"><h3>' + q.emoji + ' ' + (qi + 1) + '. ' + esc(q.text) + '</h3>' +
+        '<div class="qmeta">' + list.reduce(function (s, it) { return s + it.n; }, 0) + '표 · ' + list.length + '명이 표를 받음</div>' +
+        (list.length ? '' : '<p class="muted">아직 표가 없어요.</p>') +
+        list.map(function (it) {
+          var key = q.id + '|' + it.name, isTop = it.rank <= 3;
+          return '<div class="rk' + (isTop ? ' top' : '') + '" data-k="' + esc(key) + '"><span class="medal">' + (medal(it.rank) || it.rank + '등') + '</span>' +
+            '<span class="nm">' + esc(it.name) + '</span><span class="track"><i style="width:' + Math.round(it.n / top * 100) + '%"></i></span><span class="cnt">' + it.n + '표</span></div>' +
+            (st.open[key] ? '<div class="why">' + (it.why.length ? it.why.map(function (w) { return '<div>' + esc(w) + '</div>'; }).join('') : '<span class="muted">적힌 이유가 없어요.</span>') + '</div>' : '');
+        }).join('') + '</div>';
+    });
+    body.innerHTML = html;
+    body.querySelectorAll('.rk').forEach(function (r) { r.onclick = function () { st.open[r.dataset.k] = !st.open[r.dataset.k]; tabResult(); }; });
+    document.getElementById('csv1').onclick = csvSummary;
+    document.getElementById('csv2').onclick = csvReasons;
+  }
+
+  function awardsByStudent() {
+    var by = {};
+    st.data.config.roster.forEach(function (n) { by[n] = []; });
+    A.questions.forEach(function (q, qi) {
+      tally(q).forEach(function (it) { if (it.rank <= 3) (by[it.name] = by[it.name] || []).push({ q: q, qi: qi, rank: it.rank, n: it.n }); });
+    });
+    return by;
+  }
+  function tabAward() {
+    var by = awardsByStudent(), body = document.getElementById('tabbody');
+    body.innerHTML = '<div class="card"><h2>🏅 학생별 수상 목록</h2><p class="muted small">상장 만들 때 쓰세요. 상을 하나도 못 받은 학생은 맨 아래에 표시돼요 — 따로 챙겨 주시면 좋아요.</p>' +
+      '<div class="row" style="margin:8px 0"><button class="btn sm" id="csv3">⬇️ 수상 목록 엑셀(CSV) 받기</button></div>' +
+      '<table class="awd"><tr><th style="width:140px">학생</th><th>받은 상</th></tr>' +
+      Object.keys(by).sort(function (a, b) { return by[b].length - by[a].length; }).map(function (n) {
+        return '<tr><td><b>' + esc(n) + '</b><br><span class="muted small">' + by[n].length + '개</span></td><td>' +
+          (by[n].length ? by[n].map(function (a) { return medal(a.rank) + ' ' + esc(a.q.text) + ' <span class="muted small">(' + a.n + '표)</span>'; }).join('<br>') : '<span class="muted">—</span>') + '</td></tr>';
+      }).join('') + '</table></div>';
+    document.getElementById('csv3').onclick = function () {
+      var rows = [['학생', '순위', '문항', '표 수']];
+      Object.keys(by).forEach(function (n) { by[n].forEach(function (a) { rows.push([n, a.rank + '등', (a.qi + 1) + '. ' + a.q.text, a.n]); }); });
+      download(rows, '어워즈_학생별수상');
+    };
+  }
+
+  function tabResp() {
+    var body = document.getElementById('tabbody'), rs = st.data.responses;
+    body.innerHTML = '<div class="card"><h2>📝 응답 하나씩 보기</h2><p class="muted small">누가 낸 응답인지는 기록되지 않아요. 친구를 놀리거나 상처 주는 응답이 있으면 [이 응답 지우기]로 빼 주세요.</p>' +
+      (rs.length ? '' : '<p class="muted">아직 응답이 없어요.</p>') +
+      rs.map(function (r, i) {
+        return '<div class="resp"><div class="h"><span>응답 #' + (i + 1) + '</span><button class="btn sm ghost" data-id="' + esc(r.id) + '">이 응답 지우기</button></div>' +
+          A.questions.map(function (q, qi) {
+            var a = r.answers[q.id]; if (!a || !a.picks.length) return '';
+            return '<div class="l"><b>' + (qi + 1) + '.</b> ' + a.picks.map(function (n) { return '<b>' + esc(n) + '</b>' + (a.reasons && a.reasons[n] ? ' — ' + esc(a.reasons[n]) : ''); }).join(' / ') + '</div>';
+          }).join('') + '</div>';
+      }).join('') + '</div>';
+    body.querySelectorAll('.resp button').forEach(function (b) {
+      b.onclick = async function () {
+        if (!confirm('이 응답을 지울까요? 지우면 되돌릴 수 없어요.')) return;
+        await S.deleteResponse(st.code, b.dataset.id); await refresh(); toast('응답을 지웠어요');
+      };
+    });
+  }
+
+  function tabSet() {
+    var c = st.data.config, body = document.getElementById('tabbody');
+    body.innerHTML = '<div class="card"><h2>⚙️ 설정</h2>' +
+      '<label class="field"><span>반 이름</span><input class="inp" id="s-class" value="' + esc(c.className) + '"></label>' +
+      '<label class="field"><span>학생 명단</span><textarea class="inp" id="s-roster" rows="10">' + esc(c.roster.join('\n')) + '</textarea></label>' +
+      '<p class="muted small">⚠️ 이미 투표를 낸 학생의 이름을 바꾸면 그 학생이 다시 낼 수 있게 돼요. 전학생 추가나 오타 수정만 해 주세요.</p>' +
+      '<div class="err" id="s-err"></div><button class="btn" id="s-save">저장</button></div>';
+    document.getElementById('s-save').onclick = async function () {
+      var roster = parseRoster(document.getElementById('s-roster').value), err = document.getElementById('s-err');
+      var dup = roster.filter(function (n, i) { return roster.indexOf(n) !== i; });
+      if (roster.length < 2) return (err.textContent = '학생 명단을 두 명 이상 넣어 주세요.');
+      if (dup.length) return (err.textContent = '같은 이름이 있어요: ' + dup.join(', '));
+      await S.saveConfig(st.code, { className: document.getElementById('s-class').value.trim() || c.className, roster: roster });
+      await refresh(); toast('저장했어요');
+    };
+  }
+
+  // ---------------- CSV ----------------
+  function download(rows, name) {
+    var csv = '﻿' + rows.map(function (r) { return r.map(function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }).join('\r\n');
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = name + '_' + st.data.config.className + '.csv'; a.click();
+  }
+  function csvSummary() {
+    var rows = [['문항', '순위', '이름', '표 수', '수상']];
+    A.questions.forEach(function (q, qi) { tally(q).forEach(function (it) { rows.push([(qi + 1) + '. ' + q.text, it.rank, it.name, it.n, it.rank <= 3 ? '수상' : '']); }); });
+    download(rows, '어워즈_결과');
+  }
+  function csvReasons() {
+    var rows = [['응답번호', '문항', '고른 친구', '이유']];
+    st.data.responses.forEach(function (r, i) {
+      A.questions.forEach(function (q, qi) {
+        var a = r.answers[q.id]; if (!a) return;
+        a.picks.forEach(function (n) { rows.push([i + 1, (qi + 1) + '. ' + q.text, n, (a.reasons && a.reasons[n]) || '']); });
+      });
+    });
+    download(rows, '어워즈_이유');
+  }
+
+  // ---------------- 발표 화면 (1~3등만) ----------------
+  function showMode(i) {
+    var old = document.getElementById('show'); if (old) old.remove();
+    var q = A.questions[i], list = tally(q).filter(function (it) { return it.rank <= 3; });
+    var d = document.createElement('div'); d.id = 'show';
+    d.innerHTML = '<button class="btn sm ghost cls">✕ 닫기</button>' +
+      '<div class="se">' + q.emoji + '</div><div class="muted" style="color:#AEB4BF;font-weight:800;font-size:22px">' + (i + 1) + ' / ' + A.questions.length + '</div>' +
+      '<div class="sq">' + esc(q.text) + '</div>' +
+      '<button class="btn reveal">🥁 결과 공개!</button>' +
+      '<div class="podium hidden">' + (list.length ? list.map(function (it) {
+        return '<div class="pd"><div class="m">' + medal(it.rank) + '</div><div class="n">' + esc(it.name) + '</div><div class="c">' + it.n + '표</div></div>';
+      }).join('') : '<div class="pd"><div class="n">표가 없어요</div></div>') + '</div>' +
+      '<div class="nav"><button class="btn ghost" data-d="-1">◀ 이전</button><button class="btn" data-d="1">다음 ▶</button></div>';
+    document.body.appendChild(d);
+    function close() { d.remove(); document.removeEventListener('keydown', key); }
+    function go(k) { var n = i + k; if (n >= 0 && n < A.questions.length) { close(); showMode(n); } }
+    function reveal() { d.querySelector('.podium').classList.remove('hidden'); d.querySelector('.reveal').classList.add('hidden'); }
+    function key(e) {
+      if (e.key === 'Escape') close();
+      else if (e.key === 'ArrowRight') go(1); else if (e.key === 'ArrowLeft') go(-1);
+      else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); reveal(); }
+    }
+    d.querySelector('.cls').onclick = close;
+    d.querySelector('.reveal').onclick = reveal;
+    d.querySelectorAll('.nav .btn').forEach(function (b) { b.onclick = function () { go(+b.dataset.d); }; });
+    document.addEventListener('keydown', key);
+  }
+
+  // ---------------- 시작 ----------------
+  viewLogin();
+})();
+</script>
+</body>
+</html>
